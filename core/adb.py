@@ -7,6 +7,10 @@ import subprocess
 from functools import cache
 from pathlib import Path
 
+from core.log import logger
+
+log = logger(__file__)
+
 # Seconds any one command may take. Without a limit, a call that never returns
 # (an emulator out of memory) freezes a whole run with no log line.
 TIMEOUT = 20
@@ -45,6 +49,13 @@ def find_adb():
 
 
 WAYDROID_PORT = 5555  # Waydroid's adbd listens on its container IP at this port
+# Android's display density on Waydroid. Screens Android draws itself (FGA's
+# launcher and main screen, fgo/templates/common/fga/) are laid out by it, and
+# their templates were cut at 180: at 213 they scored 0.14-0.69. Game screens
+# ignore it (e7's and ak's lobby templates scored within 0.005 at both).
+# Waydroid's display driver reports 180 dpi, yet Android has booted at 213,
+# so the density is set as Android's override, which its settings keep.
+WAYDROID_DENSITY = 180
 
 
 def waydroid_ip():
@@ -87,6 +98,7 @@ def connect():
                                " accept Allow USB debugging in Waydroid")
         if state != "device":
             raise RuntimeError(f"Waydroid at {serial} is {state or 'not listed'} over ADB")
+        _pin_density(adb, serial)
         return adb, serial
     for line in run(adb, "devices").splitlines()[1:]:
         serial, _, state = line.partition("\t")
@@ -105,6 +117,16 @@ def _state(adb, serial):
         if listed == serial:
             return state.strip()
     return ""
+
+
+def _pin_density(adb, serial):
+    """Set Waydroid's display density to WAYDROID_DENSITY unless it already is."""
+    shown = run(adb, "-s", serial, "shell", "wm", "density")
+    if f"Override density: {WAYDROID_DENSITY}" in shown or (
+            "Override" not in shown and f"Physical density: {WAYDROID_DENSITY}" in shown):
+        return
+    log.warning(f"display density {shown.split()[-1]}, setting {WAYDROID_DENSITY}")
+    run(adb, "-s", serial, "shell", "wm", "density", str(WAYDROID_DENSITY))
 
 
 def adb(*args):

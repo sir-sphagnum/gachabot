@@ -24,11 +24,9 @@ PACKAGE = "io.github.fate_grand_automata"
 SERVICE = "ScriptRunnerService"
 ACCESSIBILITY = f"{PACKAGE}/.accessibility.TapperService"
 # Start Service, FGA's floating button pinned to its main screen's bottom-right
-# corner. The screen is laid out by the display density, which differs between
-# Waydroid sessions: the button spanned (1732-1902, 936-998) in one and
-# (1696-1899, 920-995) at density 213, so a point inside both is tapped.
-# Android's UI dump can't find it: it kept returning FGA's screen as it was
-# before accessibility was turned on, with no Start Service (2026-12-12).
+# corner, (1732-1902, 936-998) at the density core.adb pins. Android's UI dump
+# can't find it: it kept returning FGA's screen as it was before accessibility
+# was turned on, with no Start Service (2026-12-12).
 START_SERVICE = (1810, 962)
 TRIES = 5
 
