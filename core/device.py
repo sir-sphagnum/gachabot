@@ -48,6 +48,7 @@ GAMES = {
     "ba": "com.nexon.bluearchive",
     "ak": "com.YoStarEN.Arknights",
     "nc": "com.sunborn.neuralcloud.en",
+    "fgo": "com.aniplex.fategrandorder.en",
 }
 
 
