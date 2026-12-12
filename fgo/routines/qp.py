@@ -16,8 +16,7 @@ Usage: python -m fgo.routines.qp [--blues N] [--debug]
    0 with -, then + for each blue apple left. OK starts the script, which
    picks the support, starts the quest and repeats it until AP and the
    refill run out.
-5. Wait for FGA's play icon to come back (its script ended), then OK on its
-   summary, Close on the game's Restore AP under it (which also drops the
+5. Wait for FGA's summary (its OK with the launcher closed), then OK on it, Close on the game's Restore AP under it (which also drops the
    quest's repeat dialog), and the lobby routine walks back from Daily
    Quests.
 
@@ -55,7 +54,6 @@ USE_FRUIT_OK = DAILY / "btn_daily-quests_use-fruit-ok_1066-830-388-88.png"
 SUPPORT_TITLE = SUPPORT / "info_support-select_title_1384-10-520-82.png"
 
 PLAY = FGA / "btn_fga_play_10-1024-62-46.png"  # only while FGA's script isn't running
-SUMMARY = FGA / "info_fga_summary_562-118-226-30.png"  # "Average time per run:"
 LAUNCHER = FGA / "info_fga_refill-label_886-32-78-28.png"
 BLUE = FGA / "btn_fga_blue_1212-66-56-32.png"
 BLUE_ON = FGA / "info_fga_blue-on_1212-66-56-32.png"  # Blue outlined: 1.00 picked, no match unpicked
@@ -67,6 +65,7 @@ COUNT_BOX = (1276, 30, 30, 34)
 COUNT_CHANGED = 5  # diff over COUNT_BOX: 0 -> 1 read 11.6, an unchanged count ~0
 MAX_REFILL = 50    # - taps to bring the count to 0, more than FGA was ever left at
 RUN_SECONDS = 240  # a run of Extreme took 2:58 on average (2026-12-12)
+STARTED = 15       # seconds after OK for FGA's play icon to turn into pause
 AP_MAX, AP_COST = 142, 40  # at account level 151
 
 # Swipes (x1, y1, x2, y2): down shows a list's top, up its bottom.
@@ -165,17 +164,21 @@ def _start_fga(blues, delay, tries):
 def _finish(blues, delay, tries):
     """Wait for FGA's script to end, close its summary and Restore AP, and
     go back to the lobby."""
+    # Right after OK the play icon still shows for a moment: a wait that
+    # looked for it at once took FGA for done before it started (2026-12-12).
+    if not wait_until(lambda: not locate(PLAY, capture()), STARTED, interval=1):
+        log.error(f"FGA's script not started {STARTED}s after OK")
+        return False
     runs = AP_MAX // AP_COST + blues + 1
     log.info(f"FGA running, waiting up to {runs} runs for it to end")
-    # FGA drives the game meanwhile, so nothing here taps or closes popups:
-    # every way its script ends brings the play icon back.
-    if not wait_until(lambda: locate(PLAY, capture()), runs * RUN_SECONDS, interval=10):
+    # FGA drives the game meanwhile, so nothing here taps or closes popups.
+    # Its script ends on a summary with OK, the launcher's OK; its lines
+    # differ (no average time after one run), and its play icon moves up
+    # under Android's navigation bar, so neither marks the end.
+    if not wait_until(lambda: _summary(capture()), runs * RUN_SECONDS, interval=10):
         log.error(f"FGA still running after {runs * RUN_SECONDS}s")
         return False
-    if not locate(SUMMARY, capture()):
-        log.error("FGA ended without its run summary")
-        return False
-    if not tap_until(OK, lambda s: not locate(SUMMARY, s), delay, tries, popups=False):
+    if not tap_until(OK, lambda s: not _summary(s), delay, tries, popups=False):
         log.error("FGA's summary not closed")
         return False
     if wait_until(lambda: locate(RESTORE_AP, capture()), 3):
@@ -188,6 +191,11 @@ def _finish(blues, delay, tries):
         log.error("lobby not reached")
         return False
     return True
+
+
+def _summary(screen):
+    """FGA's end-of-script summary: its OK showing with the launcher closed."""
+    return locate(OK, screen) and not locate(LAUNCHER, screen)
 
 
 def _step(button, delay):

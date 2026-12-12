@@ -11,8 +11,8 @@ so keep its path, run() and popups().
   Tap the Screen" on it: the launch-tip popup, closed by that line. Then the
   title, whose "Touch Screen" fades fully in and out, so it's tapped as a
   point.
-- The lobby is the "News" button and MENU, which the HUD never hides. The
-  quit dialog doesn't dim them, so they match under it at 1.00: it's a lobby
+- The lobby is the word "News" top left, which the HUD never hides. The
+  quit dialog doesn't dim it, so it matches under it at 1.00: it's a lobby
   dialog, checked before the lobby (core.lobby step 4).
 - FGA runs beside the game: run() starts its service first, so every start
   and menu walk brings it up (fgo.companion).
@@ -32,8 +32,9 @@ LOBBY = START / "lobby"
 SPEC = Lobby(
     game=GAME,
     back_key=BACK_KEY,
-    indicator=[LOBBY / "info_lobby_news_16-12-242-106.png",
-               LOBBY / "info_lobby_menu_1660-940-236-78.png"],
+    # The word "News" only: the button's frame is every menu's Close (0.87
+    # whole), and MENU shows on Chaldea Gate and Daily Quests too.
+    indicator=[LOBBY / "info_lobby_news_104-38-118-46.png"],
     start=StartScreen(
         # "©TYPE-MOON / FGO PROJECT", bottom right; the CONNECTING bar covers
         # it as soon as a tap takes.

@@ -11,10 +11,10 @@ its overlay button over that game's screen: stop it by hand.
 import sys
 
 from core.adb import adb
-from core.device import start_game
+from core.device import focused_app, start_game, wait_until
+from core.input import tap
 from core.log import logger, setup
-from core.nav import tap_until
-from fgo.config import GAME, TEMPLATES_DIR
+from fgo.config import GAME
 
 log = logger(__file__)
 
@@ -23,7 +23,14 @@ PACKAGE = "io.github.fate_grand_automata"
 # main screen offers Stop Service, gone while it offers Start Service.
 SERVICE = "ScriptRunnerService"
 ACCESSIBILITY = f"{PACKAGE}/.accessibility.TapperService"
-START_SERVICE = TEMPLATES_DIR / "common" / "fga" / "btn_fga_start-service_1732-936-170-62.png"
+# Start Service, FGA's floating button pinned to its main screen's bottom-right
+# corner. The screen is laid out by the display density, which differs between
+# Waydroid sessions: the button spanned (1732-1902, 936-998) in one and
+# (1696-1899, 920-995) at density 213, so a point inside both is tapped.
+# Android's UI dump can't find it: it kept returning FGA's screen as it was
+# before accessibility was turned on, with no Start Service (2026-12-12).
+START_SERVICE = (1810, 962)
+TRIES = 5
 
 
 def running():
@@ -59,7 +66,15 @@ def start():
     component = adb("shell", "cmd", "package", "resolve-activity", "--brief",
                     "-c", "android.intent.category.LAUNCHER", PACKAGE).splitlines()[-1]
     adb("shell", "am", "start", "-n", component)
-    if tap_until(START_SERVICE, lambda screen: running(), delay=3, popups=False) is None:
+    # Turning accessibility back on has started the service by itself before
+    # the button showed, so look for the service first each round.
+    for _ in range(TRIES):
+        if wait_until(running, 3, interval=0.5):
+            break
+        # Only on FGA's own screen: the point is a game's screen elsewhere.
+        if (focused_app() or ("",))[0] == PACKAGE:
+            tap(*START_SERVICE)
+    else:
         log.error("FGA's service didn't start")
         return False
     log.info("FGA's service started")
