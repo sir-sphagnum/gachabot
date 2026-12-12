@@ -274,6 +274,11 @@ def restart(boot_timeout=BOOT_TIMEOUT):
 
 
 WAYDROID_STOP_TIMEOUT = 30  # seconds for `waydroid session stop` to end the session
+WAYDROID_STOPPED_WAIT = 30  # seconds for `waydroid status` to read the session stopped
+# Restarts the root service that runs Waydroid's container. It needs this
+# machine's sudoers rule allowing exactly this command without a password
+# (.claude/CLAUDE.md, Waydroid); -n makes sudo fail rather than ask.
+CONTAINER_RESTART = ["sudo", "-n", "/usr/bin/systemctl", "restart", "waydroid-container"]
 
 
 def _restart_waydroid(boot_timeout):
@@ -281,12 +286,9 @@ def _restart_waydroid(boot_timeout):
     starts a new session (its window is where the game shows)."""
     if waydroid_ip():
         _close_apps_before_restart()
-        try:
-            run("waydroid", "session", "stop", timeout=WAYDROID_STOP_TIMEOUT)
-        except AdbTimeout as e:
-            log.warning(f"{e}")
-        if not wait_until(lambda: not waydroid_ip(), 10, interval=0.5):
-            return False, "Waydroid session still running after stopping it"
+        ok, msg = _stop_waydroid()
+        if not ok:
+            return False, msg
     connect.cache_clear()  # the cached serial belongs to the stopped session
     subprocess.Popen(["waydroid", "show-full-ui"], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -295,6 +297,34 @@ def _restart_waydroid(boot_timeout):
     if not wait_until(_booted, boot_timeout, interval=2):
         return False, f"Waydroid not booted {boot_timeout}s after starting it"
     return True, "Waydroid restarted"
+
+
+def _stop_waydroid():
+    """(ok, message): end Waydroid's session, restarting its container service
+    when `waydroid session stop` can't.
+
+    On 2026-12-12, after three restarts in four minutes, the session stayed
+    "Session: RUNNING, Container: STOPPED" through repeated session stops,
+    with Android's init still running and ADB not answering: the container
+    service had lost track of its container. Restarting that service ended
+    it and left the session stopped."""
+    try:
+        run("waydroid", "session", "stop", timeout=WAYDROID_STOP_TIMEOUT)
+    except AdbTimeout as e:
+        log.warning(f"{e}")
+    if wait_until(lambda: not waydroid_ip(), WAYDROID_STOPPED_WAIT, interval=1):
+        return True, "Waydroid stopped"
+    log.warning("Waydroid session still running after stopping it, restarting its container service")
+    try:
+        result = subprocess.run(CONTAINER_RESTART, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return False, "Waydroid's container service didn't restart in 60s"
+    if result.returncode != 0:
+        return False, (f"Waydroid session stuck, and its container service couldn't be restarted"
+                       f" ({result.stderr.strip()}): run `{' '.join(CONTAINER_RESTART[2:])}` as root")
+    if not wait_until(lambda: not waydroid_ip(), WAYDROID_STOPPED_WAIT, interval=1):
+        return False, "Waydroid session still running after restarting its container service"
+    return True, "Waydroid stopped (container service restarted)"
 
 
 def with_room(game, routine):

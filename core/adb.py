@@ -74,10 +74,19 @@ def connect():
     if ip:
         serial = f"{ip}:{WAYDROID_PORT}"
         run(adb, "connect", serial)
-        state = run(adb, "-s", serial, "get-state")
+        state = _state(adb, serial)
+        if state == "offline":
+            # The adb server's connection to the Android before a restart: it
+            # stays offline until dropped (seen after restarting Waydroid's
+            # container), so drop it and connect again.
+            run(adb, "disconnect", serial)
+            run(adb, "connect", serial)
+            state = _state(adb, serial)
+        if state == "unauthorized":
+            raise RuntimeError(f"Waydroid at {serial} is unauthorized over ADB:"
+                               " accept Allow USB debugging in Waydroid")
         if state != "device":
-            raise RuntimeError(f"Waydroid at {serial} is {state or 'not answering'} over ADB"
-                               " (unauthorized: accept Allow USB debugging in Waydroid)")
+            raise RuntimeError(f"Waydroid at {serial} is {state or 'not listed'} over ADB")
         return adb, serial
     for line in run(adb, "devices").splitlines()[1:]:
         serial, _, state = line.partition("\t")
@@ -85,6 +94,17 @@ def connect():
             return adb, serial
     raise RuntimeError("No Waydroid session or emulator ready over ADB."
                        " Start one with: python -m core.device restart")
+
+
+def _state(adb, serial):
+    """`serial`'s state as `adb devices` lists it ("device", "offline",
+    "unauthorized"), or "" when it isn't listed. `get-state` prints nothing
+    for an offline device, which read as not answering."""
+    for line in run(adb, "devices").splitlines()[1:]:
+        listed, _, state = line.partition("\t")
+        if listed == serial:
+            return state.strip()
+    return ""
 
 
 def adb(*args):

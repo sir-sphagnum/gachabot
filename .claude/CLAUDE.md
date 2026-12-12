@@ -4,7 +4,7 @@ Each game's notes live in `<game>/notes/`, one file per topic. Menu notes go in 
 
 If you're about to act on a game (tap, run a routine, map menus) before having read anything under its folder, read `<game>/CLAUDE.md` and the notes it imports first.
 
-The bot drives Waydroid while its session runs (`waydroid show-full-ui` starts it), else the Android Studio emulator (AVD `Gaming`), over the SDK's adb (`core/adb.py`, `connect`). `python -m …` in skills and notes means the project's venv: run `.venv/bin/python -m …` (set up with `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`).
+The bot drives Waydroid while its session runs (`waydroid show-full-ui` starts it), else the Android Studio emulator (AVD `Gaming`), over the SDK's adb (`core/adb.py`, `connect`). `core.device restart` falls back to restarting Waydroid's container service when its session won't stop, which needs a sudoers rule letting `/usr/bin/systemctl restart waydroid-container` run without a password: `echo "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart waydroid-container" | sudo tee /etc/sudoers.d/waydroid-restart`. The Waydroid window goes fullscreen on the second monitor through the E7 project's GNOME extension (`setup/waydroid-fullscreen@e7` there). `python -m …` in skills and notes means the project's venv: run `.venv/bin/python -m …` (set up with `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`).
 
 Screens the bot met and nothing in a game's templates explained are saved in `logs/unknown/<game>/` (`python -m core.unknown` lists them). The unknown skill works through them.
 
