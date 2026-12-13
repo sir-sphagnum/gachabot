@@ -49,6 +49,7 @@ def find_adb():
 
 
 WAYDROID_PORT = 5555  # Waydroid's adbd listens on its container IP at this port
+KILL_SERVER_WAIT = 5  # seconds given to `adb kill-server`, which can hang (connect)
 # Android's display density on Waydroid. Screens Android draws itself (FGA's
 # launcher and main screen, fgo/templates/common/fga/) are laid out by it, and
 # their templates were cut at 180: at 213 they scored 0.14-0.69. Game screens
@@ -87,10 +88,20 @@ def connect():
         run(adb, "connect", serial)
         state = _state(adb, serial)
         if state == "offline":
-            # The adb server's connection to the Android before a restart: it
-            # stays offline until dropped (seen after restarting Waydroid's
-            # container), so drop it and connect again.
-            run(adb, "disconnect", serial)
+            # The adb server's connection to the Android before a restart. The
+            # server keeps it and retries it, ever more slowly: after 5 min
+            # stopped, it stayed offline ~110 s into the next boot, with
+            # `connect` answering "already connected". Neither `disconnect`
+            # (it stayed listed) nor `reconnect offline` got it back; a new
+            # server did at once. That drops every other client's devices
+            # (Android Studio's emulator), hence only when Waydroid's is offline.
+            log.warning(f"Waydroid at {serial} offline over ADB, restarting the adb server")
+            try:
+                # With that connection held, kill-server ended the server yet
+                # never returned itself; the next adb call found no server.
+                run(adb, "kill-server", timeout=KILL_SERVER_WAIT)
+            except AdbTimeout:
+                pass
             run(adb, "connect", serial)
             state = _state(adb, serial)
         if state == "unauthorized":
