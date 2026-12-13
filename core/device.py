@@ -279,6 +279,9 @@ WAYDROID_STOPPED_WAIT = 30  # seconds for `waydroid status` to read the session 
 # machine's sudoers rule allowing exactly this command without a password
 # (.claude/CLAUDE.md, Waydroid); -n makes sudo fail rather than ask.
 CONTAINER_RESTART = ["sudo", "-n", "/usr/bin/systemctl", "restart", "waydroid-container"]
+# Waydroid's container (its Android): the whole command line `ps` shows for it,
+# readable without root. Whole, or a shell running this text would match too.
+CONTAINER_PROCESS = r"lxc-start .* -n waydroid .*"
 
 
 def _restart_waydroid(boot_timeout):
@@ -303,11 +306,15 @@ def _stop_waydroid():
     """(ok, message): end Waydroid's session, restarting its container service
     when `waydroid session stop` can't.
 
-    On 2026-12-12, after three restarts in four minutes, the session stayed
-    "Session: RUNNING, Container: STOPPED" through repeated session stops,
-    with Android's init still running and ADB not answering: the container
-    service had lost track of its container. Restarting that service ended
-    it and left the session stopped."""
+    Waydroid's container service (1.6.3) leaks file descriptors on each
+    command it runs (waydroid/waydroid#2357), one command per `waydroid
+    status` while a session runs. At its open-file limit every command fails:
+    it reads the container as stopped ("Session: RUNNING, Container: STOPPED")
+    and can stop neither the session nor the container. Its container runs
+    outside the service's control group, so restarting the service ends the
+    container only through the drop-in's ExecStopPost (.claude/CLAUDE.md,
+    Waydroid). Without it the container outlives the restart, and the next
+    session takes it over, with no network."""
     try:
         run("waydroid", "session", "stop", timeout=WAYDROID_STOP_TIMEOUT)
     except AdbTimeout as e:
@@ -324,7 +331,15 @@ def _stop_waydroid():
                        f" ({result.stderr.strip()}): run `{' '.join(CONTAINER_RESTART[2:])}` as root")
     if not wait_until(lambda: not waydroid_ip(), WAYDROID_STOPPED_WAIT, interval=1):
         return False, "Waydroid session still running after restarting its container service"
+    if _container_running():
+        return False, ("Waydroid's container still running after restarting its container service:"
+                       " install the service's drop-in (.claude/CLAUDE.md, Waydroid)")
     return True, "Waydroid stopped (container service restarted)"
+
+
+def _container_running():
+    """Whether Waydroid's container (CONTAINER_PROCESS) runs."""
+    return subprocess.run(["pgrep", "-xf", CONTAINER_PROCESS], capture_output=True).returncode == 0
 
 
 def with_room(game, routine):
