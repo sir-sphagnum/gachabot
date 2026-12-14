@@ -357,22 +357,28 @@ def settled(timeout, still=STILL, interval=0.3):
 SCROLL_SETTLE = 3  # seconds for a list or map to stop gliding after a swipe
 
 
-def scroll_to(template, points, tries=6, ms=500, timeout=SCROLL_SETTLE):
+def scroll_to(template, points, tries=6, ms=500, timeout=SCROLL_SETTLE, popups=True):
     """Bring `template` (an entry of a list, a stage on a map) on screen by
     swiping. Waits for the screen to stop moving and looks for it; while it
     isn't there, swipes `points` (x1, y1, x2, y2) over `ms` milliseconds and
     does the same, up to `tries` swipes. Returns (cx, cy, score) as `locate`
-    does, read off a still screen, or None.
+    does, read off a still screen, or None. popups: as tap_until takes them,
+    closed before each look: one opened over a list hides its entries and
+    takes the swipes.
 
     A list keeps gliding after a swipe, so a capture taken during it shows the
     entry where it won't stay (core/notes/UI.md, "Lists that move"). A screen
     whose art never stops is looked at once `timeout` has passed anyway.
     """
     name = Path(template).name
+    known = _resolve_popups(popups, [template])
     for n in range(tries + 1):
         if not settled(timeout):
             log.debug(f"still moving after {timeout}s, looking anyway")
-        hit = locate(template, capture())
+        screen = clear(known)
+        if screen is None:
+            return None
+        hit = locate(template, screen)
         if hit:
             log.debug(f"{name} on screen after {n} swipes")
             return hit
