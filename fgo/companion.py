@@ -11,7 +11,7 @@ its overlay button over that game's screen: stop it by hand.
 import sys
 
 from core.adb import adb
-from core.device import focused_app, start_game, wait_until
+from core.device import focused_app, start_game, stop_game, wait_until
 from core.input import tap
 from core.log import logger, setup
 from fgo.config import GAME
@@ -77,6 +77,11 @@ def start():
         return False
     log.info("FGA's service started")
     return True
+
+
+def stop():
+    """Force-stop FGA, its script with it. True once its process is gone."""
+    return stop_game(PACKAGE)
 
 
 def ensure():

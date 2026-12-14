@@ -1,0 +1,157 @@
+"""FGA's script launcher: pick the battle config, set the refill, start the
+script, wait for it to end or for a server reset to cut it off. Routines that
+farm with FGA call start() on Select Support, then wait_done(). Starting FGA itself is fgo.companion's.
+"""
+
+import time
+
+from core.device import wait_until
+from core.input import capture, tap
+from core.log import logger
+from core.nav import locate, tap_until
+from core.vision import diff, find
+from fgo.config import TEMPLATES_DIR
+
+log = logger(__file__)
+
+FGA = TEMPLATES_DIR / "common" / "fga"
+
+# A config's row in the launcher's list: (the row unpicked, the row picked).
+# Picked turns white on dark into dark on light blue, so neither image matches
+# the other state (at most 0.54). _anywhere: a new config moves the rows.
+RASPUTIN_QP = (FGA / "btn_fga_rasputin-qp_564-64-104-22_anywhere.png",
+               FGA / "info_fga_rasputin-qp-on_564-31-104-22_anywhere.png")
+CHRISTMAS_LOTTO_2026 = (FGA / "btn_fga_christmas-lotto-2026_564-31-178-22_anywhere.png",
+                        FGA / "info_fga_christmas-lotto-2026-on_564-31-178-22_anywhere.png")
+
+PLAY = FGA / "btn_fga_play_10-1024-62-46.png"  # only while FGA's script isn't running
+LAUNCHER = FGA / "info_fga_refill-label_886-32-78-28.png"
+BLUE = FGA / "btn_fga_blue_1212-66-56-32.png"
+BLUE_ON = FGA / "info_fga_blue-on_1212-66-56-32.png"  # Blue outlined: 1.00 picked, no match unpicked
+REFILL_0 = FGA / "info_fga_refill-0_1276-30-30-34.png"
+MINUS = FGA / "btn_fga_minus_1228-30-30-32.png"
+PLUS = FGA / "btn_fga_plus_1326-30-30-32.png"
+OK = FGA / "btn_fga_ok_1318-956-48-32.png"
+COUNT_BOX = (1276, 30, 30, 34)
+COUNT_CHANGED = 1.7  # diff over COUNT_BOX: 5 -> 6 reads 3.43, the least of any step to 99; an unchanged count 0
+MAX_REFILL = 200   # - taps to bring the count to 0: it was left above 100 once
+STEP_PAUSE = 0.5   # seconds after a step: at this pace 91 and 93 taps moved the count by exactly that; without it 100 - taps left 8
+
+# The runs finished, on FGA's floating button while its script runs: digits
+# RUNS_W apart from the left. They're light blue on a see-through button, so
+# they're read as the darker of blue and green, which stands out over any
+# backdrop: in colour 5 was taken for 6 over gold. A right digit scored at
+# least 0.90, an empty place at most 0.62, over 60 counts from 0 to 68.
+RUNS = FGA / "runs"  # 0.png to 9.png, cut that way, grey
+RUNS_X, RUNS_Y, RUNS_W, RUNS_H = 52, 1036, 8, 10
+RUNS_MATCH = 0.8
+
+# What a server reset (00:00 and 04:00 UTC) leaves on screen, FGA's script
+# still running behind it: the data-updated popup, or the title.
+RESETS = [TEMPLATES_DIR / "common" / "popups" / "data-updated"
+          / "info_data-updated_message_216-480-1490-124.png",
+          TEMPLATES_DIR / "start-screen" / "info_start-screen_copyright_1456-1008-432-46_white.png"]
+ENDED, RESET = "ended", "reset"  # wait_done's results
+
+STARTED = 15       # seconds after OK for FGA's play icon to turn into pause
+
+
+def start(config, blues, delay=1.5, tries=5):
+    """Open FGA's launcher, pick `config` (one of the pairs above), set the
+    refill to `blues` blue apples, and press OK. True once the launcher closed."""
+    row, picked = config
+    if not tap_until(PLAY, LAUNCHER, delay, tries, popups=False):
+        log.error("FGA's launcher didn't open (is its service running?)")
+        return False
+    # Before the refill: the launcher opens on the config used last, and
+    # another config's script would play this quest with the wrong party.
+    if not tap_until(row, picked, delay, tries, popups=False):
+        log.error(f"FGA's battle config not picked ({picked.name})")
+        return False
+    if not tap_until(BLUE, BLUE_ON, delay, tries, popups=False):
+        log.error("FGA's refill not set to Blue")
+        return False
+    for _ in range(MAX_REFILL):  # the launcher keeps the count from the last run
+        if locate(REFILL_0, capture()):
+            break
+        if not _step(MINUS, delay):
+            log.error("FGA's refill count didn't go down")
+            return False
+    else:
+        log.error(f"FGA's refill count not 0 after {MAX_REFILL} taps on -")
+        return False
+    for i in range(blues):
+        if not _step(PLUS, delay):
+            log.error(f"FGA's refill count stuck at {i}")
+            return False
+    log.info(f"FGA refill: {blues} blue apples, starting the script")
+    if not tap_until(OK, lambda s: not locate(LAUNCHER, s), delay, tries, popups=False):
+        log.error("FGA's launcher didn't close on OK")
+        return False
+    return True
+
+
+def wait_done(timeout, delay=1.5, tries=5):
+    """Wait up to `timeout` seconds for FGA's script to end. ENDED once it has
+    and its summary is closed, RESET when a server reset cut it off (its
+    script still runs), None if neither came or a step failed."""
+    # Right after OK the play icon still shows for a moment: a wait that
+    # looked for it at once took FGA for done before it started (2026-12-12).
+    if not wait_until(lambda: not locate(PLAY, capture()), STARTED, interval=1):
+        log.error(f"FGA's script not started {STARTED}s after OK")
+        return None
+    log.info(f"FGA running, waiting up to {timeout}s for it to end")
+    # FGA drives the game meanwhile, so nothing here taps or closes popups.
+    # Its script ends on a summary with OK, the launcher's OK; its lines
+    # differ (no average time after one run), and its play icon moves up
+    # under Android's navigation bar, so neither marks the end.
+    result = wait_until(lambda: _result(capture()), timeout, interval=10)
+    if not result:
+        log.error(f"FGA still running after {timeout}s")
+        return None
+    if result == RESET:
+        return RESET
+    if not tap_until(OK, lambda s: not _summary(s), delay, tries, popups=False):
+        log.error("FGA's summary not closed")
+        return None
+    return ENDED
+
+
+def runs_done(screen):
+    """The runs FGA's script has finished, read off its floating button, or
+    None when no number shows there."""
+    light = screen[..., :2].min(axis=2)
+    number = ""
+    for n in range(3):
+        x = RUNS_X + n * RUNS_W
+        place = light[RUNS_Y:RUNS_Y + RUNS_H, x:x + RUNS_W]
+        hits = [(hit[2], d) for d in "0123456789"
+                if (hit := find(RUNS / f"{d}.png", place, threshold=RUNS_MATCH))]
+        if not hits:
+            break
+        number += max(hits)[1]
+    return int(number) if number else None
+
+
+def _result(screen):
+    if _summary(screen):
+        return ENDED
+    return RESET if any(locate(t, screen) for t in RESETS) else None
+
+
+def _summary(screen):
+    """FGA's end-of-script summary: its OK showing with the launcher closed."""
+    return locate(OK, screen) and not locate(LAUNCHER, screen)
+
+
+def _step(button, delay):
+    """Tap one of the refill count's - or + and wait for the count to change."""
+    before = capture()
+    hit = locate(button, before)
+    if not hit:
+        return False
+    tap(hit[0], hit[1])
+    if wait_until(lambda: diff(before, capture(), COUNT_BOX) > COUNT_CHANGED, delay) is None:
+        return False
+    time.sleep(STEP_PAUSE)
+    return True

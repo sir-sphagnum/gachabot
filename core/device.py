@@ -358,18 +358,18 @@ def with_room(game, routine):
     used = None if waydroid_ip() else emulator_gb()
     if used is not None and used > EMULATOR_MAX_GB:
         log.info(f"the emulator uses {used:.1f} GB (over {EMULATOR_MAX_GB}), restarting it first")
-        if not _restart_with(game):
+        if not restart_with(game):
             return False
     try:
         return routine()
     except (BlankScreen, AdbTimeout) as e:
         log.warning(f"{e}: restarting the device and running it again")
-    if not _restart_with(game):
+    if not restart_with(game):
         return False
     return routine()
 
 
-def _restart_with(game, tries=RESTART_TRIES):
+def restart_with(game, tries=RESTART_TRIES):
     """Restart the device, start `game` and take it to its lobby, restarting
     again while the lobby isn't reached, `tries` restarts in all. True on
     success."""

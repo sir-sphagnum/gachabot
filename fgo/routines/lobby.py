@@ -38,7 +38,7 @@ SPEC = Lobby(
     start=StartScreen(
         # "©TYPE-MOON / FGO PROJECT", bottom right; the CONNECTING bar covers
         # it as soon as a tap takes.
-        identify=[START / "info_start-screen_copyright_1456-1008-432-46.png"],
+        identify=[START / "info_start-screen_copyright_1456-1008-432-46_white.png"],
         tap=(960, 918),  # centre of "Touch Screen", which pulses from full to nothing
         load=60,  # the tap to the lobby took ~12 s (CONNECTING, white fade)
     ),
@@ -50,8 +50,11 @@ SPEC = Lobby(
                        LOBBY / "btn_lobby_quit-cancel_464-800-392-90.png"),
     },
     launch=60,  # launch to the launch tip took ~6 s, then ~3 s to the title
-    settle=4,   # friend-points opened ~1 s after the lobby
-    quiet_after={"data-update": 300},  # a 98.86 MB update took under 5 s
+    settle=8,   # friend-points opened ~1 s after the lobby, missions-updated over 4 s after it
+    quiet_after={
+        "data-update": 300,  # a 98.86 MB update took under 5 s
+        "data-updated": 300,  # its Close downloads too, then goes to the title
+    },
 )
 
 popups = SPEC.popups
