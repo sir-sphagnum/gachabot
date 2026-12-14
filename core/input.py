@@ -85,8 +85,10 @@ def capture(retries=10):
     for attempt in range(retries):
         if attempt:
             time.sleep(RETRY_S)
-        # exec-out (not shell) passes the bytes through unchanged.
-        raw = run_bytes(adb_path, "-s", serial, "exec-out", "screencap")
+        # exec-out (not shell) passes the bytes through unchanged. It also
+        # merges stderr into them, where Waydroid's AMD driver prints a missing
+        # amdgpu.ids ahead of the header, so stderr is dropped on the device.
+        raw = run_bytes(adb_path, "-s", serial, "exec-out", "screencap 2>/dev/null")
         img = _frame(raw)
         if img is not None and img.any():
             return cv2.cvtColor(img, cv2.COLOR_RGBA2BGR)
