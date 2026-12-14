@@ -7,7 +7,8 @@ Usage: python -m e7.routines.world_boss [--debug]
    Passing through the guild hall counts as the check-in.
 2. Close the World Boss Supporters Reward dialog if it is open (it shows on
    entry when guild members used your supporters), and any common popup.
-3. Until Select Team's counter reads 0/2 or the button is grey:
+3. Between battles ("Time left until next battle") there is no Select Team:
+   go to 4. Otherwise, until its counter reads 0/2 or the button is grey:
    - tap Select Team until Select Supporters shows (the first supporter is
      preselected), then Team Formation until the team screen shows;
    - tap Auto Assign until all three Team CPs are non-zero (the bonus % is
@@ -44,6 +45,7 @@ BATTLE = TEAM / "world-boss-battle"
 RESULTS = BATTLE / "world-boss-results"
 
 WEEKLY = BOSS / "info_world-boss_weekly-contribution_1578-124-318-40.png"   # identifies world-boss
+NEXT_BATTLE = BOSS / "info_world-boss_next-battle_362-842-308-30.png"       # identifies it between battles
 SELECT_TEAM = BOSS / "btn_world-boss_world-boss-supporters_1688-978-182-46.png"
 # The counter on Select Team. 0/2 scores 1.00 on 0/2 and up to 0.81 on 1/2
 # and 2/2, too close to the usual 0.85 (common: Reading a zero).
@@ -81,16 +83,19 @@ MAX_FIGHTS = 5       # safety stop; there are 2 attempts per reset
 
 
 def run(delay=1.5, tries=5):
-    """Return True once the attempts are spent and the game is back in the
-    lobby; False if it couldn't go on."""
+    """Return True once the attempts are spent, or the boss is between
+    battles, and the game is back in the lobby; False if it couldn't go on."""
     if not goto(GAME, MENU):
         log.error(f"{MENU} not reached")
         return False
     popups = {**game_popups(GAME), "supporters-reward": SUPPORTERS_REWARD}
     empty = load(TEAM / "screen.png")
     for fight in range(1, MAX_FIGHTS + 1):
-        screen = clear(popups, WEEKLY, delay, tries)
-        if screen is None:
+        screen = clear(popups, None, delay, tries)
+        if screen is not None and locate(NEXT_BATTLE, screen):
+            log.info("between battles, nothing to fight")
+            break
+        if screen is None or not locate(WEEKLY, screen):
             log.error(f"{MENU} not usable")
             return False
         if locate(ATTEMPTS_0, screen, ZERO_MIN) or tint(screen, SELECT_BOX, "g-b") < LIT_MIN:
