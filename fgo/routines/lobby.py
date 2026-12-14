@@ -55,6 +55,7 @@ SPEC = Lobby(
     quiet_after={
         "data-update": 300,  # a 98.86 MB update took under 5 s
         "data-updated": 300,  # its Close downloads too, then goes to the title
+        "event-ended": 60,  # its Close goes to the title
         "resume-battle": 60,  # its Abort goes to the lobby over a white screen
     },
 )
