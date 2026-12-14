@@ -23,7 +23,7 @@ import sys
 from core.lobby import Lobby, StartScreen
 from core.log import setup
 from core.nav import dialog
-from fgo import companion
+from fgo import companion, restore_ap
 from fgo.config import BACK_KEY, GAME, TEMPLATES_DIR
 
 START = TEMPLATES_DIR / "start-screen"
@@ -48,6 +48,7 @@ SPEC = Lobby(
         # question identifies it.
         "quit": dialog(LOBBY / "info_lobby_quit-text_628-470-662-76.png",
                        LOBBY / "btn_lobby_quit-cancel_464-800-392-90.png"),
+        **restore_ap.DIALOGS,  # opened by the AP plus
     },
     launch=60,  # launch to the launch tip took ~6 s, then ~3 s to the title
     settle=8,   # friend-points opened ~1 s after the lobby, missions-updated over 4 s after it

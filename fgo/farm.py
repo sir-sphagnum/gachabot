@@ -32,14 +32,12 @@ from core.device import restart_with, wait_until
 from core.input import capture, tap
 from core.log import logger, setup
 from core.nav import goto, locate, scroll_to, tap_until, wait_clear
-from fgo import companion, launcher
-from fgo.config import GAME, TEMPLATES_DIR
+from fgo import companion, launcher, restore_ap
+from fgo.config import GAME
+from fgo.restore_ap import DAILY
 
 log = logger(__file__)
 
-DAILY = TEMPLATES_DIR / "start-screen" / "lobby" / "chaldea-gate" / "daily-quests"
-RESTORE_AP = DAILY / "info_daily-quests_restore-ap-title_830-52-260-56.png"
-RESTORE_AP_CLOSE = DAILY / "btn_daily-quests_restore-ap-close_792-884-336-84.png"
 COBALT = DAILY / "btn_daily-quests_use-cobalt-fruit_686-450-740-60_anywhere.png"
 USE_FRUIT = DAILY / "info_daily-quests_use-fruit-title_674-76-572-60.png"
 USE_FRUIT_OK = DAILY / "btn_daily-quests_use-fruit-ok_1066-830-388-88.png"
@@ -85,14 +83,14 @@ DONE = "done"
 def _farm(quest, config, blues, delay, tries):
     """One go at farm(), from the quest's row: DONE, None if a step failed, or
     the blue apples left when a server reset cut it off."""
-    hit = tap_until(quest, [SUPPORT_TITLE, RESTORE_AP], delay, tries)
+    hit = tap_until(quest, [SUPPORT_TITLE, restore_ap.TITLE], delay, tries)
     if not hit:
         log.error(f"{quest.name} opened neither Select Support nor Restore AP")
         return None
-    if hit[0] == str(RESTORE_AP):
+    if hit[0] == str(restore_ap.TITLE):
         if blues <= 0:
             log.info("AP short and no blue apples to spend, nothing to run")
-            return DONE if _close_restore_ap(delay, tries) else None
+            return DONE if restore_ap.close(delay, tries) else None
         if not _restore_ap(delay, tries):
             return None
         blues -= 1
@@ -106,7 +104,7 @@ def _farm(quest, config, blues, delay, tries):
         return _left(blues, time.monotonic() - started)
     if not result:
         return None
-    if wait_until(lambda: locate(RESTORE_AP, capture()), 3) and not _close_restore_ap(delay, tries):
+    if wait_until(lambda: locate(restore_ap.TITLE, capture()), 3) and not restore_ap.close(delay, tries):
         return None
     log.info("FGA done, back to the lobby")
     if not goto(GAME, "lobby"):
@@ -151,14 +149,6 @@ def main(run, doc):
     a = p.parse_args()
     setup(debug=a.debug, run=sys.modules["__main__"].__spec__.name)
     sys.exit(0 if run(a.blues) else 1)
-
-
-def _close_restore_ap(delay, tries):
-    if not tap_until(RESTORE_AP_CLOSE, lambda s: not locate(RESTORE_AP, s), delay, tries,
-                     popups=False):
-        log.error("Restore AP not closed")
-        return False
-    return True
 
 
 def _restore_ap(delay, tries):

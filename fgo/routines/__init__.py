@@ -14,6 +14,7 @@ core.device restart runs the "lobby" entry after starting the game, and
 core.nav loads fgo/routines/lobby.py by name, so keep both names.
 """
 
-from fgo.routines import christmas_lotto_2026, lobby, qp
+from fgo.routines import christmas_lotto_2026, lobby, make_blue, qp
 
-ROUTINES = {"lobby": lobby.run, "qp": qp.run, "christmas_lotto_2026": christmas_lotto_2026.run}
+ROUTINES = {"lobby": lobby.run, "qp": qp.run, "christmas_lotto_2026": christmas_lotto_2026.run,
+            "make_blue": make_blue.run}
