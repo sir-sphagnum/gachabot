@@ -56,6 +56,20 @@ RESETS = [TEMPLATES_DIR / "common" / "popups" / "data-updated"
           TEMPLATES_DIR / "start-screen" / "info_start-screen_copyright_1456-1008-432-46_white.png"]
 ENDED, RESET = "ended", "reset"  # wait_done's results
 
+# A servant's details panel, opened mid-battle: FGA's script sits on it until
+# it's closed (fgo/notes/UI.md, Farming with FGA). The tabs score at most 0.26
+# on every other saved screen, the X 0.29.
+BATTLE = TEMPLATES_DIR / "common" / "battle"
+DETAILS = BATTLE / "info_battle_servant-details_320-68-684-76.png"
+DETAILS_CLOSE = BATTLE / "btn_battle_servant-details-close_1584-46-96-96.png"
+# FGA opens these panels itself to learn each servant's cards, and closes them
+# within seconds, so one is closed only when two checks in a row (CHECK_EVERY
+# apart) show the same servant's card art here. The art scored 1.00 on itself,
+# 0.21 against another servant's card, 0.05 with the panel closed.
+DETAILS_CARD = (330, 240, 330, 370)
+SAME_CARD = 0.95
+CHECK_EVERY = 10   # seconds between wait_done's looks at the screen
+
 STARTED = 15       # seconds after OK for FGA's play icon to turn into pause
 
 
@@ -112,16 +126,29 @@ def wait_done(stall, delay=1.5, tries=5):
         log.error(f"FGA's script not started {STARTED}s after OK")
         return None
     log.info(f"FGA running, waiting for it to end while it finishes a run every {stall}s")
-    # FGA drives the game meanwhile, so nothing here taps or closes popups.
-    # Its script ends on a summary with OK, the launcher's OK; its lines
-    # differ (no average time after one run), and its play icon moves up
+    # FGA drives the game meanwhile, so nothing here taps or closes popups,
+    # but for a servant details panel left open, which stops it. Its script
+    # ends on a summary with OK, the launcher's OK; its lines differ (no average time after one run), and its play icon moves up
     # under Android's navigation bar, so neither marks the end.
     runs, since = None, time.monotonic()
+    card = None  # the open panel's card art at the last check, else None
     while True:
         screen = capture()
         result = _result(screen)
         if result:
             break
+        if not locate(DETAILS, screen):
+            card = None
+        elif card is not None and find(card, screen, DETAILS_CARD, threshold=SAME_CARD):
+            log.warning(f"servant details open over FGA's battle for {CHECK_EVERY}s, closing it")
+            if not tap_until(DETAILS_CLOSE, lambda s: not locate(DETAILS, s), delay, tries, popups=False):
+                log.error("servant details not closed")
+                return None
+            card = None
+            continue
+        else:
+            x, y, w, h = DETAILS_CARD
+            card = screen[y:y + h, x:x + w].copy()
         count = runs_done(screen)
         if count is not None and count != runs:
             log.debug(f"FGA: {count} runs done")
@@ -129,7 +156,7 @@ def wait_done(stall, delay=1.5, tries=5):
         if time.monotonic() - since > stall:
             log.error(f"FGA's run count still at {runs} after {stall}s")
             return None
-        time.sleep(10)
+        time.sleep(CHECK_EVERY)
     if result == RESET:
         return RESET
     log.info(f"FGA's script ended, its run count last read at {runs}")
