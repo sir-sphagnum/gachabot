@@ -91,26 +91,43 @@ def start(config, blues, delay=1.5, tries=5):
     return True
 
 
-def wait_done(timeout, delay=1.5, tries=5):
-    """Wait up to `timeout` seconds for FGA's script to end. ENDED once it has
-    and its summary is closed, RESET when a server reset cut it off (its
-    script still runs), None if neither came or a step failed."""
+def wait_done(stall, delay=1.5, tries=5):
+    """Wait for FGA's script to end, for as long as it keeps finishing runs:
+    up to `stall` seconds after it started or after its run count last went
+    up. ENDED once it has ended and its summary is closed, RESET when a
+    server reset cut it off (its script still runs), None if neither came or
+    a step failed.
+
+    No total deadline: how many runs the script makes depends on the AP it
+    starts with, which can be over the cap, and on level-ups, which refill AP
+    mid-farm."""
     # Right after OK the play icon still shows for a moment: a wait that
     # looked for it at once took FGA for done before it started (2026-12-12).
     if not wait_until(lambda: not locate(PLAY, capture()), STARTED, interval=1):
         log.error(f"FGA's script not started {STARTED}s after OK")
         return None
-    log.info(f"FGA running, waiting up to {timeout}s for it to end")
+    log.info(f"FGA running, waiting for it to end while it finishes a run every {stall}s")
     # FGA drives the game meanwhile, so nothing here taps or closes popups.
     # Its script ends on a summary with OK, the launcher's OK; its lines
     # differ (no average time after one run), and its play icon moves up
     # under Android's navigation bar, so neither marks the end.
-    result = wait_until(lambda: _result(capture()), timeout, interval=10)
-    if not result:
-        log.error(f"FGA still running after {timeout}s")
-        return None
+    runs, since = None, time.monotonic()
+    while True:
+        screen = capture()
+        result = _result(screen)
+        if result:
+            break
+        count = runs_done(screen)
+        if count is not None and count != runs:
+            log.debug(f"FGA: {count} runs done")
+            runs, since = count, time.monotonic()
+        if time.monotonic() - since > stall:
+            log.error(f"FGA's run count still at {runs} after {stall}s")
+            return None
+        time.sleep(10)
     if result == RESET:
         return RESET
+    log.info(f"FGA's script ended, its run count last read at {runs}")
     if not tap_until(OK, lambda s: not _summary(s), delay, tries, popups=False):
         log.error("FGA's summary not closed")
         return None

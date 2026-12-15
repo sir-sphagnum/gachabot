@@ -2,7 +2,8 @@
 
 Routines that farm (fgo.routines.qp, christmas_lotto_2026) call farm() with
 their walk from the lobby to the quest list, the quest's row and FGA's battle
-config.
+config. With the game not running, farm() starts it, and the walk's
+goto takes it from launch to the lobby.
 
 1. The row opens Select Support, or with AP short, Restore AP. There, with
    blues 0 there's nothing to run: close it and stop (success). Otherwise use
@@ -11,7 +12,8 @@ config.
 2. On Select Support, start FGA's script (fgo.launcher) with the config and a
    refill of the blue apples left. The script picks the support, starts the
    quest and repeats it until AP and the refill run out.
-3. Wait for FGA's summary and close it, then Close on the game's Restore AP
+3. Wait for FGA's summary for as long as its run count keeps going up
+   (fgo.launcher.wait_done), and close it, then Close on the game's Restore AP
    under it (which also drops the quest's repeat dialog), and the lobby
    routine walks back from the quest list.
 
@@ -28,7 +30,7 @@ import argparse
 import sys
 import time
 
-from core.device import restart_with, wait_until
+from core.device import is_running, restart_with, start_game, wait_until
 from core.input import capture, tap
 from core.log import logger, setup
 from core.nav import goto, locate, scroll_to, tap_until, wait_clear
@@ -45,7 +47,10 @@ SUPPORT_TITLE = DAILY / "support-select" / "info_support-select_title_1384-10-52
 
 RUN_SECONDS = 240  # a run took 2:58 on average on Extreme (2026-12-12), 3:13 on the lotto (2026-12-13)
 MAX_RESETS = 3  # resets to farm on after: a day has two, and a farm of 100 apples takes ~6 h
-AP_MAX, AP_COST = 142, 40  # at account level 151; both quests cost 40
+# FGA's script counts as hung once this long passes with no run finished.
+# Runs that went long: the lost fight on 2026-12-14 (16 turns), the support
+# search after a restart (fgo/notes/UI.md, Farming with FGA).
+RUN_STALL = 3 * RUN_SECONDS
 
 # Swipes (x1, y1, x2, y2): down shows a list's top, up its bottom.
 LIST_DOWN = (1400, 300, 1400, 900)
@@ -62,6 +67,10 @@ def farm(walk, quest, config, blues=0, delay=1.5, tries=5):
         screen; True once it is.
     blues: blue apples to spend at most, server resets included.
     """
+    # walk's goto then takes it from launch to the lobby (its lobby routine).
+    if not is_running(GAME) and not start_game(GAME):
+        log.error(f"{GAME} not started")
+        return False
     for _ in range(MAX_RESETS + 1):
         if not walk():
             return False
@@ -97,9 +106,8 @@ def _farm(quest, config, blues, delay, tries):
     log.info(f"on Select Support, starting FGA with {blues} blue apples")
     if not launcher.start(config, blues, delay, tries):
         return None
-    runs = AP_MAX // AP_COST + blues + 1
     started = time.monotonic()
-    result = launcher.wait_done(runs * RUN_SECONDS, delay, tries)
+    result = launcher.wait_done(RUN_STALL, delay, tries)
     if result == launcher.RESET:
         return _left(blues, time.monotonic() - started)
     if not result:
