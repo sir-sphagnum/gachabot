@@ -29,6 +29,7 @@ LAUNCHER = FGA / "info_fga_refill-label_886-32-78-28.png"
 # A refill fruit's button: (unpicked, picked). Picked is outlined: 1.00
 # picked, no match unpicked.
 BLUE = (FGA / "btn_fga_blue_1212-66-56-32.png", FGA / "info_fga_blue-on_1212-66-56-32.png")
+SILVER = (FGA / "btn_fga_silver_1261-66-56-32.png", FGA / "info_fga_silver-on_1261-66-56-32.png")
 GOLD = (FGA / "btn_fga_gold_1311-66-56-32.png", FGA / "info_fga_gold-on_1311-66-56-32.png")
 REFILL_0 = FGA / "info_fga_refill-0_1276-30-30-34.png"
 MINUS = FGA / "btn_fga_minus_1228-30-30-32.png"
@@ -60,7 +61,7 @@ STARTED = 15       # seconds after OK for FGA's play icon to turn into pause
 
 def start(config, refill, count, delay=1.5, tries=5):
     """Open FGA's launcher, pick `config` (one of the pairs above), set the
-    refill to `count` of the fruit `refill` (BLUE or GOLD), and press OK.
+    refill to `count` of the fruit `refill` (BLUE, SILVER or GOLD), and press OK.
     True once the launcher closed."""
     row, picked = config
     fruit, fruit_on = refill

@@ -1,8 +1,8 @@
 """Farm the Christmas 2026 event's Helping the Helper Elves - Foreign
-Delicacies (Lv 90++, Lancers, 40 AP) with FGA, refilling AP with up to N blue or
-golden apples. The event ends 2026-12-24.
+Delicacies (Lv 90++, Lancers, 40 AP) with FGA, refilling AP with up to N blue,
+silver or golden apples. The event ends 2026-12-24.
 
-Usage: python -m fgo.routines.christmas_lotto_2026 [--blues N | --golds N] [--debug]
+Usage: python -m fgo.routines.christmas_lotto_2026 [--blue N | --silver N | --gold N] [--debug]
 
 1. The lobby, then the event's banner, found anywhere and scrolled to: the
    lobby's banner list keeps the scroll it was left at.
@@ -44,7 +44,7 @@ def walk():
 
 def run(apples=0, fruit="blue"):
     """True once the farm is done (or AP is short with no apples to spend),
-    False if a step failed. fruit: "blue" or "gold" (fgo.farm.FRUITS)."""
+    False if a step failed. fruit: "blue", "silver" or "gold" (fgo.farm.FRUITS)."""
     return farm(walk, QUEST, launcher.CHRISTMAS_LOTTO_2026, apples, fruit)
 
 

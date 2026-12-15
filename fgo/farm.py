@@ -7,7 +7,7 @@ goto takes it from launch to the lobby.
 
 1. The row opens Select Support, or with AP short, Restore AP. There, with
    apples 0 there's nothing to run: close it and stop (success). Otherwise use
-   one of the farm's fruit (FRUITS: Bronzed Cobalt, the blue apple, or
+   one of the farm's fruit (FRUITS: Bronzed Cobalt, the blue apple, Silver or
    Golden) for this first run; it counts towards apples. Its OK spends, so
    it's tapped once and waited on.
 2. On Select Support, start FGA's script (fgo.launcher) with the config and a
@@ -46,16 +46,23 @@ log = logger(__file__)
 
 # A fruit a farm refills AP with: its row in Restore AP, the dialog the row
 # opens (its identifier, and its OK, which spends), its refill button in FGA's
-# launcher, and the runs one fruit gives at least. The two dialogs differ:
-# Bronzed Cobalt's has a count slider, Golden's only asks. A run is 40 AP on
-# both farms; Golden Fruit fills the AP max, 142 on 2026-12-15 (rising with
-# the Master's level), so 3 runs.
+# launcher, and the runs one fruit gives at least. The row opens a count
+# slider ("Use Fruit to Restore AP") while two or more fit, a plain question
+# while only one does: below 40 AP, the farm's case, that's Golden's alone
+# (fgo/notes/UI.md, daily-quests). A run
+# is 40 AP on both farms; Silver Fruit fills half the AP max, Golden all of
+# it: 71 and 142 on 2026-12-15 (rising with the Master's level), so 1 and 3
+# runs.
 Fruit = namedtuple("Fruit", "name row dialog ok refill runs")
 FRUITS = {
     "blue": Fruit("Bronzed Cobalt Fruit",
                   DAILY / "btn_daily-quests_use-cobalt-fruit_686-450-740-60_anywhere.png",
                   DAILY / "info_daily-quests_use-fruit-title_674-76-572-60.png",
                   DAILY / "btn_daily-quests_use-fruit-ok_1066-830-388-88.png", launcher.BLUE, 1),
+    "silver": Fruit("Silver Fruit",
+                    DAILY / "btn_daily-quests_use-silver-fruit_686-635-290-52_anywhere.png",
+                    DAILY / "info_daily-quests_use-fruit-title_674-76-572-60.png",
+                    DAILY / "btn_daily-quests_use-fruit-ok_1066-830-388-88.png", launcher.SILVER, 1),
     "gold": Fruit("Golden Fruit",
                   DAILY / "btn_daily-quests_use-golden-fruit_686-414-290-52_anywhere.png",
                   DAILY / "info_daily-quests_use-golden-fruit_384-312-900-66.png",
@@ -170,15 +177,18 @@ def _after_reset():
 
 
 def main(run, doc):
-    """A farming routine's command line: --blues N or --golds N, and --debug."""
+    """A farming routine's command line: one of --blue N, --silver N or
+    --gold N (default 0 blue), and --debug."""
     p = argparse.ArgumentParser(description=doc.split("\n\n")[0])
     apples = p.add_mutually_exclusive_group()
-    apples.add_argument("--blues", type=int, default=0, help="blue apples to spend at most (default 0)")
-    apples.add_argument("--golds", type=int, default=0, help="golden apples to spend at most")
+    for fruit in FRUITS:
+        apples.add_argument(f"--{fruit}", type=int, metavar="N",
+                            help=f"{FRUITS[fruit].name} to spend at most")
     p.add_argument("--debug", action="store_true")
     a = p.parse_args()
     setup(debug=a.debug, run=sys.modules["__main__"].__spec__.name)
-    sys.exit(0 if (run(a.golds, "gold") if a.golds else run(a.blues)) else 1)
+    fruit = next((f for f in FRUITS if getattr(a, f) is not None), "blue")
+    sys.exit(0 if run(getattr(a, fruit) or 0, fruit) else 1)
 
 
 def _restore_ap(fruit, delay, tries):
