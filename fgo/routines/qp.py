@@ -1,7 +1,7 @@
 """Farm Enter the Treasure Vault - Extreme (the highest QP quest) with FGA,
-refilling AP with up to N blue apples.
+refilling AP with up to N blue or golden apples.
 
-Usage: python -m fgo.routines.qp [--blues N] [--debug]
+Usage: python -m fgo.routines.qp [--blues N | --golds N] [--debug]
 
 1. The lobby, then Chaldea Gate. The lobby's banner list keeps the scroll
    it was left at, so the banner is found anywhere and scrolled to.
@@ -45,10 +45,10 @@ def walk():
     return True
 
 
-def run(blues=0):
-    """True once the farm is done (or AP is short with no blues to spend),
-    False if a step failed."""
-    return farm(walk, EXTREME, launcher.RASPUTIN_QP, blues)
+def run(apples=0, fruit="blue"):
+    """True once the farm is done (or AP is short with no apples to spend),
+    False if a step failed. fruit: "blue" or "gold" (fgo.farm.FRUITS)."""
+    return farm(walk, EXTREME, launcher.RASPUTIN_QP, apples, fruit)
 
 
 if __name__ == "__main__":

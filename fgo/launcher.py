@@ -26,8 +26,10 @@ CHRISTMAS_LOTTO_2026 = (FGA / "btn_fga_christmas-lotto-2026_564-31-178-22_anywhe
 
 PLAY = FGA / "btn_fga_play_10-1024-62-46.png"  # only while FGA's script isn't running
 LAUNCHER = FGA / "info_fga_refill-label_886-32-78-28.png"
-BLUE = FGA / "btn_fga_blue_1212-66-56-32.png"
-BLUE_ON = FGA / "info_fga_blue-on_1212-66-56-32.png"  # Blue outlined: 1.00 picked, no match unpicked
+# A refill fruit's button: (unpicked, picked). Picked is outlined: 1.00
+# picked, no match unpicked.
+BLUE = (FGA / "btn_fga_blue_1212-66-56-32.png", FGA / "info_fga_blue-on_1212-66-56-32.png")
+GOLD = (FGA / "btn_fga_gold_1311-66-56-32.png", FGA / "info_fga_gold-on_1311-66-56-32.png")
 REFILL_0 = FGA / "info_fga_refill-0_1276-30-30-34.png"
 MINUS = FGA / "btn_fga_minus_1228-30-30-32.png"
 PLUS = FGA / "btn_fga_plus_1326-30-30-32.png"
@@ -56,10 +58,12 @@ ENDED, RESET = "ended", "reset"  # wait_done's results
 STARTED = 15       # seconds after OK for FGA's play icon to turn into pause
 
 
-def start(config, blues, delay=1.5, tries=5):
+def start(config, refill, count, delay=1.5, tries=5):
     """Open FGA's launcher, pick `config` (one of the pairs above), set the
-    refill to `blues` blue apples, and press OK. True once the launcher closed."""
+    refill to `count` of the fruit `refill` (BLUE or GOLD), and press OK.
+    True once the launcher closed."""
     row, picked = config
+    fruit, fruit_on = refill
     if not tap_until(PLAY, LAUNCHER, delay, tries, popups=False):
         log.error("FGA's launcher didn't open (is its service running?)")
         return False
@@ -68,8 +72,8 @@ def start(config, blues, delay=1.5, tries=5):
     if not tap_until(row, picked, delay, tries, popups=False):
         log.error(f"FGA's battle config not picked ({picked.name})")
         return False
-    if not tap_until(BLUE, BLUE_ON, delay, tries, popups=False):
-        log.error("FGA's refill not set to Blue")
+    if not tap_until(fruit, fruit_on, delay, tries, popups=False):
+        log.error(f"FGA's refill not set ({fruit_on.name})")
         return False
     for _ in range(MAX_REFILL):  # the launcher keeps the count from the last run
         if locate(REFILL_0, capture()):
@@ -80,11 +84,11 @@ def start(config, blues, delay=1.5, tries=5):
     else:
         log.error(f"FGA's refill count not 0 after {MAX_REFILL} taps on -")
         return False
-    for i in range(blues):
+    for i in range(count):
         if not _step(PLUS, delay):
             log.error(f"FGA's refill count stuck at {i}")
             return False
-    log.info(f"FGA refill: {blues} blue apples, starting the script")
+    log.info(f"FGA refill: {count} ({fruit.name}), starting the script")
     if not tap_until(OK, lambda s: not locate(LAUNCHER, s), delay, tries, popups=False):
         log.error("FGA's launcher didn't close on OK")
         return False
