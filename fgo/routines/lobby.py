@@ -28,6 +28,7 @@ from fgo.config import BACK_KEY, GAME, TEMPLATES_DIR
 
 START = TEMPLATES_DIR / "start-screen"
 LOBBY = START / "lobby"
+LOGIN_CLOSE = LOBBY / "btn_lobby_login-bonus-close_766-800-388-88.png"
 
 SPEC = Lobby(
     game=GAME,
@@ -48,10 +49,21 @@ SPEC = Lobby(
         # question identifies it.
         "quit": dialog(LOBBY / "info_lobby_quit-text_628-470-662-76.png",
                        LOBBY / "btn_lobby_quit-cancel_464-800-392-90.png"),
+        # The day's login bonuses, over the lobby after the 04:00 UTC reset.
+        # Their Close is data-updated's (0.98), so each is told by its text:
+        # the consecutive one by its title, an event's (whose art changes with
+        # the event) by its "Please claim the reward(s)" line, placed by the
+        # event's layout.
+        "login-bonus": dialog(LOBBY / "info_lobby_login-bonus-title_500-168-820-66.png",
+                              LOGIN_CLOSE),
+        "event-login-bonus": dialog(
+            LOBBY / "info_lobby_event-login-bonus-claim_636-706-350-32_anywhere.png", LOGIN_CLOSE),
         **restore_ap.DIALOGS,  # opened by the AP plus
     },
     launch=60,  # launch to the launch tip took ~6 s, then ~3 s to the title
-    settle=8,   # friend-points opened ~1 s after the lobby, missions-updated over 4 s after it
+    # friend-points opened ~1 s after the lobby, missions-updated over 4 s
+    # after it, the event's login bonus over 9 s after the consecutive one closed.
+    settle=15,
     quiet_after={
         "data-update": 300,  # a 98.86 MB update took under 5 s
         "data-updated": 300,  # its Close downloads too, then goes to the title
