@@ -35,8 +35,8 @@ def find(element, screen, location=None, threshold=0.85, margin=20, white=False)
         _white). Use for semi-transparent buttons: their white text/icons stay
         the same whatever background shows through, while colour matching
         drifts with it. Crop such templates to the icon, not translucent rims.
-    A template PNG with an alpha channel is matched on its opaque pixels only;
-    transparent ones are ignored. Use it for text over a changing background:
+    A template with an alpha channel (a PNG, or a BGRA array) is matched on
+    its opaque pixels only; transparent ones are ignored. Use it for text over a changing background:
     keep the letters and their outline opaque, so that whatever shows between
     the letters doesn't count.
     Returns (cx, cy, score): the centre of the match in screen coordinates and
@@ -89,14 +89,18 @@ def _white(img, min_value=170, max_saturation=60):
 
 
 def _mask(src):
-    """The opaque pixels (255) of a template PNG with an alpha channel, as a
-    single-channel mask; None when it has no alpha (match every pixel)."""
-    if not isinstance(src, (str, Path)):
+    """The opaque pixels (255) of a template PNG or array with an alpha
+    channel, as a single-channel mask; None when it has no alpha (match every
+    pixel)."""
+    if isinstance(src, np.ndarray):
+        img = src
+    elif isinstance(src, (str, Path)):
+        path = Path(src)
+        if not path.exists() and (ROOT / path).exists():
+            path = ROOT / path
+        img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED)
+    else:
         return None
-    path = Path(src)
-    if not path.exists() and (ROOT / path).exists():
-        path = ROOT / path
-    img = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED)
     if img is None or img.ndim < 3 or img.shape[2] != 4:
         return None
     return (img[..., 3] > 0).astype(np.uint8) * 255

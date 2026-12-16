@@ -157,8 +157,8 @@ def _left(apples, fruit, seconds):
     if runs is None:
         log.error("server reset, and FGA's run count not readable")
         return None
-    # Counts of 100 and up were never seen: if one is read short, the time
-    # says better.
+    # A third digit can be misread (fgo.launcher, RUNS_X): if it's read short,
+    # the time says better.
     runs = max(runs, int(seconds // RUN_SECONDS))
     left = max(0, apples - math.ceil(runs / fruit.runs))
     log.warning(f"server reset after {runs} runs, farming on with {left} of {apples} {fruit.name}")

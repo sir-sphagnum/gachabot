@@ -4,12 +4,15 @@ farm with FGA call start() on Select Support, then wait_done(). Starting FGA its
 """
 
 import time
+from functools import cache
+
+import numpy as np
 
 from core.device import wait_until
 from core.input import capture, tap
 from core.log import logger
 from core.nav import locate, tap_until
-from core.vision import diff, find
+from core.vision import diff, find, load
 from fgo.config import TEMPLATES_DIR
 
 log = logger(__file__)
@@ -40,14 +43,23 @@ COUNT_CHANGED = 1.7  # diff over COUNT_BOX: 5 -> 6 reads 3.43, the least of any 
 MAX_REFILL = 200   # - taps to bring the count to 0: it was left above 100 once
 STEP_PAUSE = 0.5   # seconds after a step: at this pace 91 and 93 taps moved the count by exactly that; without it 100 - taps left 8
 
-# The runs finished, on FGA's floating button while its script runs: digits
-# RUNS_W apart from the left. They're light blue on a see-through button, so
-# they're read as the darker of blue and green, which stands out over any
-# backdrop: in colour 5 was taken for 6 over gold. A right digit scored at
-# least 0.90, an empty place at most 0.62, over 60 counts from 0 to 68.
+# The runs finished, on FGA's floating button while its script runs: up to
+# three digits, each place's left edge in RUNS_X. They're light blue on a
+# see-through button, so they're read as the darker of blue and green, which
+# stands out over any backdrop: in colour 5 was taken for 6 over gold. A right
+# digit scored at least 0.90, an empty place at most 0.62, over 60 counts from
+# 0 to 68.
 RUNS = FGA / "runs"  # 0.png to 9.png, cut that way, grey
-RUNS_X, RUNS_Y, RUNS_W, RUNS_H = 52, 1036, 8, 10
+RUNS_X, RUNS_Y, RUNS_W, RUNS_H = (52, 60, 67), 1036, 8, 10
 RUNS_MATCH = 0.8
+# The third digit sits 7 px after the second, and the button's circle clips it
+# (fgo/notes/UI.md, FGA), so it's matched on the part the circle shows, less
+# its first column, where the second digit's edge is. On 102, its 2 scored
+# 0.93 (next best 0.64); an empty third place at most 0.37 on 4 saved counts.
+# Masked, 5, 6 and 8 score up to 0.87 on each other, so a misread is possible:
+# wait_done only needs the count to change, and farm's _left takes the time
+# as a floor.
+BUTTON, BUTTON_R = (41, 1047), 32
 
 # What a server reset (00:00 and 04:00 UTC) leaves on screen, FGA's script
 # still running behind it: the data-updated popup, or the title.
@@ -171,15 +183,27 @@ def runs_done(screen):
     None when no number shows there."""
     light = screen[..., :2].min(axis=2)
     number = ""
-    for n in range(3):
-        x = RUNS_X + n * RUNS_W
+    for n, x in enumerate(RUNS_X):
         place = light[RUNS_Y:RUNS_Y + RUNS_H, x:x + RUNS_W]
         hits = [(hit[2], d) for d in "0123456789"
-                if (hit := find(RUNS / f"{d}.png", place, threshold=RUNS_MATCH))]
+                if (hit := find(_digit(d, n), place, threshold=RUNS_MATCH))]
         if not hits:
             break
         number += max(hits)[1]
     return int(number) if number else None
+
+
+@cache
+def _digit(d, place):
+    """Digit d's image for a place of the run count: the third masked to what
+    the button's circle shows (RUNS_X)."""
+    path = RUNS / f"{d}.png"
+    if place < 2:
+        return path
+    x0 = RUNS_X[place]
+    ys, xs = np.mgrid[RUNS_Y:RUNS_Y + RUNS_H, x0:x0 + RUNS_W]
+    shown = ((xs - BUTTON[0]) ** 2 + (ys - BUTTON[1]) ** 2 <= BUTTON_R ** 2) & (xs > x0)
+    return np.dstack([load(path, templates=True), shown.astype(np.uint8) * 255])
 
 
 def _result(screen):
