@@ -15,3 +15,6 @@ __pycache__/
 
 # Python virtual environment (pip install -r requirements.txt)
 /.venv/
+
+# Personal todo list
+/TODO.md
